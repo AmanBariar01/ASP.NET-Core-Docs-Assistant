@@ -358,8 +358,12 @@ def chat(req: ChatRequest, request: Request):
         # ---- Retrieve ----
         chunks, is_weak = _retriever.query(search_query)
 
-        if is_weak:
-            # Honest fallback — no LLM call needed
+        # Skip fallback if user is in a follow-up conversation — we already
+        # retrieved relevant content for the first turn; let the model decide
+        # if the context is sufficient rather than blindly falling back.
+        has_history = bool(req.history)
+
+        if is_weak and not has_history:
             fallback = (
                 "I couldn't find that in the ASP.NET Core docs. "
                 "Try searching https://learn.microsoft.com/en-us/aspnet/core/ directly."
