@@ -1,0 +1,74 @@
+docs:
+  local_path: "./AspNetCore.Docs/aspnetcore"
+  url_base: "https://learn.microsoft.com/en-us/aspnet/core"
+  attribution: "Documentation © Microsoft, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)"
+
+ingestion:
+  chunk_size: 900
+  chunk_overlap: 120
+  file_extensions:
+    - ".md"
+  exclude_dirs:
+    - "_breadcrumb"
+    - "includes"
+    - ".git"
+
+# ── Embedding provider ────────────────────────────────────────────────────────
+# provider options:
+#   "sentence-transformers"  → runs locally, zero API cost (RECOMMENDED)
+#   "ollama"                 → local Ollama server must be running
+#   "openai"                 → OpenAI / Azure OpenAI API (costs money)
+embedding:
+  provider: "sentence-transformers"
+
+  # Used when provider = "sentence-transformers"
+  # Good free models: "all-MiniLM-L6-v2" (fast/small), "all-mpnet-base-v2" (better quality)
+  st_model: "all-MiniLM-L6-v2"
+
+  # Used when provider = "ollama"
+  ollama_model: "nomic-embed-text"
+  ollama_base_url: "http://localhost:11434"
+
+  # Used when provider = "openai"
+  openai_model: "text-embedding-3-small"
+  batch_size: 128
+
+chroma:
+  persist_path: "./chroma_db"
+  collection_name: "aspnetcore_docs"
+
+retrieval:
+  top_k: 6
+  # L2 distance threshold — all chunks above this = weak retrieval → honest fallback
+  # Tune this after ingestion: run a few test queries and check the distances in /healthz
+  weak_retrieval_threshold: 1.55
+
+conversation:
+  max_history_turns: 6
+
+# ── Generation provider ───────────────────────────────────────────────────────
+# provider options:
+#   "ollama"   → free, local, no internet (best for dev)
+#   "groq"     → free tier (14k req/day), fast, cloud, needs GROQ_API_KEY
+#   "openai"   → OpenAI API, needs OPENAI_API_KEY
+#   "azure"    → Azure OpenAI, needs AZURE_OPENAI_* env vars
+generation:
+  provider: "groq"            # ← change this to switch providers
+
+  # Ollama settings (provider = "ollama")
+  ollama_model: "llama3.2"    # or "mistral", "phi3", "llama3.1", etc.
+  ollama_base_url: "http://localhost:11434"
+
+  # Groq settings (provider = "groq") — set GROQ_API_KEY in env
+  # Free tier models: "llama-3.1-8b-instant" (fast), "llama-3.3-70b-versatile" (smarter)
+  groq_model: "llama-3.1-8b-instant"
+
+  # OpenAI settings (provider = "openai") — set OPENAI_API_KEY in env
+  openai_model: "gpt-4o-mini"  # gpt-4o-mini is much cheaper than gpt-4o
+
+  # Azure settings (provider = "azure") — set AZURE_OPENAI_ENDPOINT + AZURE_OPENAI_API_KEY in env
+  azure_deployment: "gpt-4o"
+
+  max_tokens: 1500
+  temperature: 0.1
+  stream: true

@@ -1,0 +1,19 @@
+# Secrets
+.env
+
+# Chroma index (rebuilt at Docker build time; don't track binary blobs)
+chroma_db/
+
+# The docs clone (large; clone separately)
+AspNetCore.Docs/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# OS
+.DS_Store
+Thumbs.db

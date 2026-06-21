@@ -1,0 +1,10 @@
+fastapi>=0.111.0
+uvicorn[standard]>=0.30.0
+chromadb>=0.5.0
+pyyaml>=6.0
+pydantic>=2.0
+openai>=1.30.0          # used for Ollama/Groq/OpenAI/Azure (OpenAI-compat client)
+
+# Embedding providers — install what you need:
+sentence-transformers>=2.7.0   # free local embeddings (default)
+# requests>=2.31.0             # uncomment for Ollama embeddings only

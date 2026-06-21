@@ -1,0 +1,8 @@
+chromadb>=0.5.0
+pyyaml>=6.0
+tqdm>=4.66
+
+# Embedding providers — install what you need:
+sentence-transformers>=2.7.0   # free local embeddings (default)
+# openai>=1.30.0               # uncomment for OpenAI/Azure embeddings
+# requests>=2.31.0             # uncomment for Ollama embeddings
