@@ -360,8 +360,27 @@ def chat(req: ChatRequest, request: Request):
     _check_rate_limit(ip)
 
     def generate():
-        # ---- Rewrite vague follow-up queries ----
-        search_query = rewrite_query(req.query, req.history)
+        # ---- Determine retrieval query ----
+        # For vague follow-ups (short or referential), re-use the FIRST user
+        # message from history as the retrieval anchor — it established the topic
+        # and retrieved the right chunks. Rewriting "explain with example" produces
+        # generic queries that match wrong sources.
+        REFERENTIAL = {"it", "this", "that", "more", "detail", "explain",
+                       "elaborate", "example", "examples", "why", "how so",
+                       "what about", "continue", "go on", "expand"}
+        query_lower = req.query.lower().strip()
+        is_vague_followup = (
+            req.history
+            and (len(req.query.split()) <= 8 or any(w in query_lower for w in REFERENTIAL))
+        )
+        if is_vague_followup:
+            first_user_msg = next(
+                (m["content"] for m in req.history if m["role"] == "user"), None
+            )
+            search_query = first_user_msg if first_user_msg else req.query
+            print(f"[retrieval] vague follow-up — using original query: '{search_query}'")
+        else:
+            search_query = rewrite_query(req.query, req.history)
 
         # ---- Retrieve ----
         chunks, is_weak = _retriever.query(search_query)
