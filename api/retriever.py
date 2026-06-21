@@ -183,5 +183,8 @@ class Retriever:
                 "distance":    dist,
             })
 
-        is_weak = all(c["distance"] > self._threshold for c in chunks)
+        # Only fallback if the single best match is still too far away.
+        # Checking all() caused good queries to fall back after more sources
+        # were added (denser index shifts distance distributions).
+        is_weak = chunks[0]["distance"] > self._threshold if chunks else True
         return chunks, is_weak

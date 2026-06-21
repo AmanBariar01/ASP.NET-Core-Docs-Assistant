@@ -133,11 +133,22 @@ def _check_rate_limit(ip: str):
 # ---------------------------------------------------------------------------
 
 _REWRITE_PROMPT = """\
-Given the conversation history below and the user's latest message, \
-rewrite the latest message as a short, self-contained search query \
-that captures what the user actually wants to know.
-Return ONLY the rewritten query — no explanation, no punctuation changes, \
-no quotes.
+You are a search query optimizer for a .NET documentation assistant.
+
+Given the conversation history and the user's latest message, rewrite the \
+latest message as a short, self-contained search query that will best match \
+official .NET documentation.
+
+Important terminology mappings to apply when relevant:
+- "Code First approach" → "EF Core model creation using C# classes conventions"
+- "Database First" → "EF Core scaffold existing database DbContext"
+- "LINQ" → "LINQ queries Entity Framework Core"
+- "DI" or "dependency injection" → "ASP.NET Core dependency injection service registration"
+- "middleware" → "ASP.NET Core middleware pipeline"
+- "JWT" → "ASP.NET Core JWT bearer token authentication"
+- "scaffolding" → "EF Core database scaffold reverse engineer"
+
+Return ONLY the rewritten query — no explanation, no punctuation changes, no quotes.
 
 Conversation history:
 {history}
@@ -145,11 +156,16 @@ Conversation history:
 Latest message: {query}
 Rewritten query:"""
 
+# Always rewrite queries about .NET topics to use doc-friendly terminology
+_ALWAYS_REWRITE_KEYWORDS = {
+    "code first", "database first", "model first", "poco", "fluent api",
+    "data annotation", "migration", "scaffold", "dbcontext", "dbset",
+}
+
 def rewrite_query(query: str, history: list[dict]) -> str:
     """
-    If the query is a vague follow-up (short or contains referential words),
-    expand it into a standalone query using the last 2 turns of history.
-    Otherwise return as-is.
+    Rewrites vague follow-ups AND queries containing .NET jargon that needs
+    mapping to the terminology used in official docs.
     """
     REFERENTIAL = {"it", "this", "that", "more", "detail", "explain",
                    "elaborate", "example", "examples", "why", "how so",
@@ -160,6 +176,14 @@ def rewrite_query(query: str, history: list[dict]) -> str:
         len(query.split()) <= 6
         or any(w in query_lower for w in REFERENTIAL)
     )
+    needs_terminology_fix = any(kw in query_lower for kw in _ALWAYS_REWRITE_KEYWORDS)
+
+    # Skip rewrite only if: not vague AND no terminology fix needed
+    # OR: vague but no history to draw context from (and no terminology fix)
+    if not (is_vague or needs_terminology_fix):
+        return query
+    if is_vague and not needs_terminology_fix and not history:
+        return query
 
     if not is_vague or not history:
         return query
@@ -197,7 +221,7 @@ app = FastAPI(title="ASP.NET Core Docs RAG", version="1.0.0")
 async def security_headers(request: Request, call_next):
     response = await call_next(request)
     response.headers["X-Content-Type-Options"]  = "nosniff"
-    response.headers["X-Frame-Options"]          = "DENY"
+    response.headers["X-Frame-Options"]          = "ALLOWALL"
     response.headers["Referrer-Policy"]          = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"]       = "geolocation=(), microphone=(), camera=()"
     # Only allow scripts/styles from CDNs we actually use
@@ -207,7 +231,7 @@ async def security_headers(request: Request, call_next):
         "style-src 'self' 'unsafe-inline' cdnjs.cloudflare.com; "
         "connect-src 'self'; "
         "img-src 'self' data:; "
-        "frame-ancestors 'none';"
+        "frame-ancestors 'self' https://huggingface.co https://*.hf.space;"
     )
     return response
 

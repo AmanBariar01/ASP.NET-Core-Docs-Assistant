@@ -57,7 +57,7 @@ chroma:
 
 retrieval:
   top_k: 8
-  weak_retrieval_threshold: 1.65
+  weak_retrieval_threshold: 1.55
 
 conversation:
   max_history_turns: 6
