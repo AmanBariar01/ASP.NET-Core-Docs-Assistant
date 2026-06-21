@@ -139,16 +139,24 @@ Given the conversation history and the user's latest message, rewrite the \
 latest message as a short, self-contained search query that will best match \
 official .NET documentation.
 
-Important terminology mappings to apply when relevant:
-- "Code First approach" → "EF Core model creation using C# classes conventions"
-- "Database First" → "EF Core scaffold existing database DbContext"
-- "LINQ" → "LINQ queries Entity Framework Core"
-- "DI" or "dependency injection" → "ASP.NET Core dependency injection service registration"
-- "middleware" → "ASP.NET Core middleware pipeline"
-- "JWT" → "ASP.NET Core JWT bearer token authentication"
-- "scaffolding" → "EF Core database scaffold reverse engineer"
+CRITICAL RULES:
+1. Always preserve the technology name from context (EF Core, ASP.NET Core, C#, Dapper, etc.) \
+   in the rewritten query. Never drop it.
+2. If the conversation is about EF Core / Entity Framework, always include "EF Core" or \
+   "Entity Framework" in the rewritten query.
+3. If the conversation is about ASP.NET Core, always include "ASP.NET Core" in the rewritten query.
+4. "more detail", "example", "explain further" → expand using the TOPIC from history, \
+   keeping the technology prefix.
 
-Return ONLY the rewritten query — no explanation, no punctuation changes, no quotes.
+Examples:
+- History: talking about EF Core Code First. Query: "can you explain with example" \
+  → "EF Core Code First model class DbContext example C#"
+- History: talking about ASP.NET Core middleware. Query: "how does it work?" \
+  → "ASP.NET Core middleware pipeline how it works"
+- History: talking about Dapper. Query: "give me more detail" \
+  → "Dapper query execution parameterized queries detail"
+
+Return ONLY the rewritten query — no explanation, no quotes.
 
 Conversation history:
 {history}
