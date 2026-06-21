@@ -133,30 +133,11 @@ def _check_rate_limit(ip: str):
 # ---------------------------------------------------------------------------
 
 _REWRITE_PROMPT = """\
-You are a search query optimizer for a .NET documentation assistant.
-
-Given the conversation history and the user's latest message, rewrite the \
-latest message as a short, self-contained search query that will best match \
-official .NET documentation.
-
-CRITICAL RULES:
-1. Always preserve the technology name from context (EF Core, ASP.NET Core, C#, Dapper, etc.) \
-   in the rewritten query. Never drop it.
-2. If the conversation is about EF Core / Entity Framework, always include "EF Core" or \
-   "Entity Framework" in the rewritten query.
-3. If the conversation is about ASP.NET Core, always include "ASP.NET Core" in the rewritten query.
-4. "more detail", "example", "explain further" → expand using the TOPIC from history, \
-   keeping the technology prefix.
-
-Examples:
-- History: talking about EF Core Code First. Query: "can you explain with example" \
-  → "EF Core Code First model class DbContext example C#"
-- History: talking about ASP.NET Core middleware. Query: "how does it work?" \
-  → "ASP.NET Core middleware pipeline how it works"
-- History: talking about Dapper. Query: "give me more detail" \
-  → "Dapper query execution parameterized queries detail"
-
-Return ONLY the rewritten query — no explanation, no quotes.
+Given the conversation history below and the user's latest message, \
+rewrite the latest message as a short, self-contained search query \
+that captures what the user actually wants to know.
+Return ONLY the rewritten query — no explanation, no punctuation changes, \
+no quotes.
 
 Conversation history:
 {history}
@@ -164,16 +145,11 @@ Conversation history:
 Latest message: {query}
 Rewritten query:"""
 
-# Always rewrite queries about .NET topics to use doc-friendly terminology
-_ALWAYS_REWRITE_KEYWORDS = {
-    "code first", "database first", "model first", "poco", "fluent api",
-    "data annotation", "migration", "scaffold", "dbcontext", "dbset",
-}
-
 def rewrite_query(query: str, history: list[dict]) -> str:
     """
-    Rewrites vague follow-ups AND queries containing .NET jargon that needs
-    mapping to the terminology used in official docs.
+    If the query is a vague follow-up (short or contains referential words),
+    expand it into a standalone query using the last 2 turns of history.
+    Otherwise return as-is.
     """
     REFERENTIAL = {"it", "this", "that", "more", "detail", "explain",
                    "elaborate", "example", "examples", "why", "how so",
@@ -184,13 +160,8 @@ def rewrite_query(query: str, history: list[dict]) -> str:
         len(query.split()) <= 6
         or any(w in query_lower for w in REFERENTIAL)
     )
-    needs_terminology_fix = any(kw in query_lower for kw in _ALWAYS_REWRITE_KEYWORDS)
 
-    # Skip rewrite only if: not vague AND no terminology fix needed
-    # OR: vague but no history to draw context from (and no terminology fix)
-    if not (is_vague or needs_terminology_fix):
-        return query
-    if is_vague and not needs_terminology_fix and not history:
+    if not is_vague or not history:
         return query
 
     if not is_vague or not history:
@@ -360,37 +331,14 @@ def chat(req: ChatRequest, request: Request):
     _check_rate_limit(ip)
 
     def generate():
-        # ---- Determine retrieval query ----
-        # For vague follow-ups (short or referential), re-use the FIRST user
-        # message from history as the retrieval anchor — it established the topic
-        # and retrieved the right chunks. Rewriting "explain with example" produces
-        # generic queries that match wrong sources.
-        REFERENTIAL = {"it", "this", "that", "more", "detail", "explain",
-                       "elaborate", "example", "examples", "why", "how so",
-                       "what about", "continue", "go on", "expand"}
-        query_lower = req.query.lower().strip()
-        is_vague_followup = (
-            req.history
-            and (len(req.query.split()) <= 8 or any(w in query_lower for w in REFERENTIAL))
-        )
-        if is_vague_followup:
-            first_user_msg = next(
-                (m["content"] for m in req.history if m["role"] == "user"), None
-            )
-            search_query = first_user_msg if first_user_msg else req.query
-            print(f"[retrieval] vague follow-up — using original query: '{search_query}'")
-        else:
-            search_query = rewrite_query(req.query, req.history)
+        # ---- Rewrite vague follow-up queries ----
+        search_query = rewrite_query(req.query, req.history)
 
         # ---- Retrieve ----
         chunks, is_weak = _retriever.query(search_query)
 
-        # Skip fallback if user is in a follow-up conversation — we already
-        # retrieved relevant content for the first turn; let the model decide
-        # if the context is sufficient rather than blindly falling back.
-        has_history = bool(req.history)
-
-        if is_weak and not has_history:
+        if is_weak:
+            # Honest fallback — no LLM call needed
             fallback = (
                 "I couldn't find that in the ASP.NET Core docs. "
                 "Try searching https://learn.microsoft.com/en-us/aspnet/core/ directly."

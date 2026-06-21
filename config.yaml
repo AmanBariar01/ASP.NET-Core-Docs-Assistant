@@ -39,7 +39,7 @@ ingestion:
     - "_breadcrumb"
     - "includes"
     - ".git"
-    - "samples"       # skip code-only sample folders
+    - "samples"
     - "_site"
 
 # ── Embedding provider ────────────────────────────────────────────────────────
@@ -56,8 +56,8 @@ chroma:
   collection_name: "aspnetcore_docs"
 
 retrieval:
-  top_k: 8
-  weak_retrieval_threshold: 2.0
+  top_k: 6
+  weak_retrieval_threshold: 1.55
 
 conversation:
   max_history_turns: 6
@@ -70,6 +70,6 @@ generation:
   groq_model: "llama-3.1-8b-instant"
   openai_model: "gpt-4o-mini"
   azure_deployment: "gpt-4o"
-  max_tokens: 3000
+  max_tokens: 1500
   temperature: 0.1
   stream: true
